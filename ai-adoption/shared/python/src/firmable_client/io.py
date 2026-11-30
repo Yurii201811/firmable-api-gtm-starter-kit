@@ -48,6 +48,17 @@ def read_rows(path: str | Path, *, required: Iterable[str] = (), any_of: Iterabl
         reader = csv.DictReader(_io.StringIO(text, newline=""))
         if not reader.fieldnames:
             raise InputError(f"{p.name} has no header row.")
+        seen_headers: set[str] = set()
+        repeated: list[str] = []
+        for column in reader.fieldnames:
+            column_name = (column or "").strip()
+            if column_name in seen_headers:
+                if column_name not in repeated:
+                    repeated.append(column_name)
+            else:
+                seen_headers.add(column_name)
+        if repeated:
+            raise InputError(f"{p.name} has repeated column(s): {', '.join(repeated)}")
         missing = [c for c in required if c not in reader.fieldnames]
         if missing:
             raise InputError(f"{p.name} is missing column(s): {', '.join(missing)}")

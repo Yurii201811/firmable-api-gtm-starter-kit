@@ -53,6 +53,32 @@ test("rejects wrong extension and bad JSON", () => {
   assert.throws(() => readRows(join(d, "in.json")), InputError);
 });
 
+test("rejects repeated column names", () => {
+  const dir = tmp();
+  const exact = join(dir, "in.csv");
+  writeFileSync(exact, "domain,domain\na.example,b.example\n");
+  assert.throws(() => readRows(exact, { required: ["domain"] }), (e: Error) =>
+    e instanceof InputError && e.message === "in.csv has repeated column(s): domain");
+
+  const padded = join(dir, "padded.csv");
+  writeFileSync(padded, "domain, domain\na.example,b.example\n");
+  assert.throws(() => readRows(padded, { required: ["domain"] }), (e: Error) =>
+    e instanceof InputError && e.message === "padded.csv has repeated column(s): domain");
+
+  const both = join(dir, "both.csv");
+  writeFileSync(both, "domain,name,domain,name\na.example,Acme,b.example,Other\n");
+  assert.throws(() => readRows(both), (e: Error) =>
+    e instanceof InputError && e.message === "both.csv has repeated column(s): domain, name");
+});
+
+test("keeps distinct column names", () => {
+  const p = join(tmp(), "in.csv");
+  writeFileSync(p, "domain,name\na.example,Acme\n");
+  assert.deepEqual(readRows(p, { required: ["domain"] }), [
+    { domain: "a.example", name: "Acme", row_id: "row-1" },
+  ]);
+});
+
 const domains: [string, string | null][] = [
   ["https://www.Acme.example/about?x=1", "acme.example"], ["acme.example.", "acme.example"],
   ["user@acme.example", "acme.example"], ["acme.example:8443", "acme.example"], ["not a domain", null],

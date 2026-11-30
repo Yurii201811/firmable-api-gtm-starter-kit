@@ -50,6 +50,34 @@ def test_read_rejects_wrong_extension_and_bad_json(tmp_path):
         read_rows(j)
 
 
+def test_read_rejects_repeated_column_names(tmp_path):
+    exact = tmp_path / "in.csv"
+    exact.write_text("domain,domain\na.example,b.example\n", encoding="utf-8")
+    with pytest.raises(InputError) as info:
+        read_rows(exact, required=["domain"])
+    assert str(info.value) == "in.csv has repeated column(s): domain"
+
+    padded = tmp_path / "padded.csv"
+    padded.write_text("domain, domain\na.example,b.example\n", encoding="utf-8")
+    with pytest.raises(InputError) as info:
+        read_rows(padded, required=["domain"])
+    assert str(info.value) == "padded.csv has repeated column(s): domain"
+
+    both = tmp_path / "both.csv"
+    both.write_text("domain,name,domain,name\na.example,Acme,b.example,Other\n", encoding="utf-8")
+    with pytest.raises(InputError) as info:
+        read_rows(both)
+    assert str(info.value) == "both.csv has repeated column(s): domain, name"
+
+
+def test_read_keeps_distinct_column_names(tmp_path):
+    p = tmp_path / "in.csv"
+    p.write_text("domain,name\na.example,Acme\n", encoding="utf-8")
+    assert read_rows(p, required=["domain"]) == [
+        {"domain": "a.example", "name": "Acme", "row_id": "row-1"},
+    ]
+
+
 @pytest.mark.parametrize("raw,expected", [
     ("https://www.Acme.example/about?x=1", "acme.example"),
     ("acme.example.", "acme.example"),

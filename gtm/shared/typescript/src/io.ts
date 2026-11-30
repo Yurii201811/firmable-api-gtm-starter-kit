@@ -92,6 +92,19 @@ export function readRows(path: string, opts: { required?: string[]; anyOf?: stri
     const table = parseCsv(text);
     if (!table.length) throw new InputError(`${name} has no header row.`);
     const header = table[0];
+    const seenHeaders = new Set<string>();
+    const repeated: string[] = [];
+    for (const column of header) {
+      const columnName = column.trim();
+      if (seenHeaders.has(columnName)) {
+        if (!repeated.includes(columnName)) repeated.push(columnName);
+      } else {
+        seenHeaders.add(columnName);
+      }
+    }
+    if (repeated.length) {
+      throw new InputError(`${name} has repeated column(s): ${repeated.join(", ")}`);
+    }
     const missing = required.filter((c) => !header.includes(c));
     if (missing.length) throw new InputError(`${name} is missing column(s): ${missing.join(", ")}`);
     raw = table.slice(1).map((cells) => {
